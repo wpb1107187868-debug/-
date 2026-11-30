@@ -1,0 +1,38 @@
+name: sync-content
+
+on:
+  schedule:
+    - cron: '0 22 * * *'      # UTC 22:00 = 北京时间 06:00
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 拉上游最新正文
+        run: |
+          git clone --depth 1 https://github.com/eternity4719/HowToLiveBetter.git /tmp/up
+          rm -rf book && mkdir -p book
+          cp /tmp/up/book/*.md book/
+
+      - name: 重新构建
+        run: python tools/build_content.py --install
+
+      - name: 有变化就提交
+        run: |
+          git config user.name  "content-bot"
+          git config user.email "bot@example.com"
+          git add book dist
+          if git diff --staged --quiet; then
+            echo "没有变化"
+          else
+            git commit -m "content: $(date -u +%Y.%m.%d)"
+            git push
+          fi
